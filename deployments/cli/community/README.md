@@ -161,6 +161,8 @@ Below are the most import keys you must refer to. _<span style="color: #fcba03">
 
 > External services - To use your own Postgres, Redis, RabbitMQ or S3 instead of the bundled containers, set `DATABASE_URL`, `REDIS_URL`, `AMQP_URL`, and `USE_MINIO=0` with the `AWS_*` values in `plane.env`.
 
+> `CELERY_WORKER_CONCURRENCY` - For memory-constrained installations on multi-core hosts, set a positive integer (e.g. `CELERY_WORKER_CONCURRENCY=4`) to limit the pool in each worker replica. An empty or unset value preserves Celery's CPU-based default. `WORKER_REPLICAS` controls the number of worker containers independently. Stop and start (Compose) or redeploy (Swarm) after editing `plane.env`.
+
 There are many other settings you can play with. We suggest you also set up email (SMTP) so you can invite your teammates onto the platform. SMTP is not set in `plane.env`: configure it in the instance admin at `/god-mode` → Email after you start the services.
 
 #### Client IP and rate limiting behind proxies

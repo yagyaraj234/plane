@@ -28,7 +28,7 @@ def test_celery_replaces_the_entrypoint_shell(tmp_path, script):
 
     process = subprocess.Popen(
         [str(BIN_DIR / script)],
-        env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
+        env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "CELERY_WORKER_CONCURRENCY": "4"},
         stdout=subprocess.PIPE,
         text=True,
     )
@@ -36,3 +36,47 @@ def test_celery_replaces_the_entrypoint_shell(tmp_path, script):
 
     assert process.returncode == 0
     assert int(output) == process.pid
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("concurrency", "extra_args"),
+    [(None, []), ("", []), ("2", ["--concurrency=2"]), ("8", ["--concurrency=8"])],
+)
+def test_worker_concurrency(tmp_path, concurrency, extra_args):
+    for name, body in {"python": "exit 0", "celery": 'printf "%s\\n" "$@"'}.items():
+        command = tmp_path / name
+        command.write_text(f"#!/bin/sh\n{body}\n")
+        command.chmod(0o755)
+
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
+    env.pop("CELERY_WORKER_CONCURRENCY", None)
+    if concurrency is not None:
+        env["CELERY_WORKER_CONCURRENCY"] = concurrency
+    result = subprocess.run(
+        [str(BIN_DIR / "docker-entrypoint-worker.sh")], env=env, capture_output=True, text=True, timeout=30
+    )
+
+    assert result.returncode == 0
+    assert result.stdout.splitlines() == ["-A", "plane", "worker", "-l", "info", *extra_args]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("concurrency", ["0", "-1", "abc", "2.5", "2 --loglevel=debug"])
+def test_invalid_worker_concurrency_fails_before_startup(tmp_path, concurrency):
+    for name in ("python", "celery"):
+        command = tmp_path / name
+        command.write_text("#!/bin/sh\necho unexpected-startup\n")
+        command.chmod(0o755)
+
+    result = subprocess.run(
+        [str(BIN_DIR / "docker-entrypoint-worker.sh")],
+        env={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "CELERY_WORKER_CONCURRENCY": concurrency},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+    assert result.returncode != 0
+    assert result.stdout == ""
+    assert "CELERY_WORKER_CONCURRENCY must be a positive integer" in result.stderr

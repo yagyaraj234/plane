@@ -114,6 +114,10 @@ In v1.4.0 to v1.4.2 a container started without `SECRET_KEY` received a generate
 
 - `FILE_SIZE_LIMIT`: Maximum file upload size in bytes (default: `5242880` = 5MB)
 
+#### Background Worker
+
+- `CELERY_WORKER_CONCURRENCY`: Positive integer limiting the worker pool size (e.g. `-e CELERY_WORKER_CONCURRENCY=4`). Unset or empty preserves Celery's CPU-based default. Use a smaller value to reduce memory pressure on hosts with many CPU cores. If you mount your own `plane.env` and set this variable there, that file's value takes precedence over `-e`.
+
 #### API Configuration
 
 - `API_KEY_RATE_LIMIT`: API key rate limit (default: `60/minute`)
